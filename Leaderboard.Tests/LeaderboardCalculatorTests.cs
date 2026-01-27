@@ -32,6 +32,31 @@ public class LeaderboardCalculatorTests
 
         Assert.True(CheckResult(result, expectedResult));
     }
+    
+    // 2 3 4
+    [Fact]
+    public void NotEnoughForFirstButEnoughForThird()
+    {
+        var minScores = new LeaderboardMinScores(100, 50, 10);
+        var usersWithScores = new List<User>
+        {
+            new(userId: 1, score: 60),
+            new(userId: 2, score: 25),
+            new(userId: 3, score: 15)
+        };
+
+        var result = _leaderboardCalculator.CalculatePlaces(usersWithScores, minScores);
+
+        var expectedResult = new List<UserWithPlace>
+        {
+            new(userId: 1, place: 2),
+            new(userId: 2, place: 3),
+            new(userId: 3, place: 4)
+        };
+
+        Assert.True(CheckResult(result, expectedResult));
+    }
+
 
     // 1 4 5 6
     [Fact]

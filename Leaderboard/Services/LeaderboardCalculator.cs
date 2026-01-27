@@ -45,8 +45,6 @@ public class LeaderboardCalculator : ILeaderboardCalculator
     public IReadOnlyList<UserWithPlace> CalculatePlaces(IReadOnlyList<IUserWithScore> usersWithScores,
         LeaderboardMinScores leaderboardMinScores)
     {
-        const int maxPrizePlace = 3;
-
         var minScores = new[]
         {
             leaderboardMinScores.FirstPlaceMinScore,
@@ -55,52 +53,49 @@ public class LeaderboardCalculator : ILeaderboardCalculator
         };
 
         var sorted = usersWithScores.OrderByDescending(x => x.Score).ToList();
-
+        var occupiedPlaces = new HashSet<int>();
         var result = new List<UserWithPlace>();
-        var nextPrizeWinningPlace = 0;
-        var placeOffset = 0;
+
         for (var index = 0; index < sorted.Count; index++)
         {
             var user = sorted[index];
-            var currentPosition = index + 1;
-            if (currentPosition <= maxPrizePlace)
+            var assignedPlace = TryGetPrizePlace(minScores, user.Score, occupiedPlaces);
+
+            if (assignedPlace == null)
             {
-                var prizePlace = TryGetPrizePlace(minScores, user, ref placeOffset, ref nextPrizeWinningPlace);
-                result.Add(new UserWithPlace(user.UserId, prizePlace));
+               assignedPlace = FindFirstFreePlaceAfterPrizes(occupiedPlaces);
             }
-            else
-            {
-                result.Add(new UserWithPlace(user.UserId, currentPosition + placeOffset));
-            }
+
+            occupiedPlaces.Add(assignedPlace.Value);
+            result.Add(new UserWithPlace(user.UserId, assignedPlace.Value));
         }
         
         return result;
     }
 
-    private int TryGetPrizePlace(int[] minScores, IUserWithScore user, ref int placeOffset, ref int nextPrizeWinningPlace)
+    private int? TryGetPrizePlace(int[] minScores, int score, HashSet<int> occupiedPlaces)
     {
-        for (var minScoreIndex = nextPrizeWinningPlace; minScoreIndex < minScores.Length; minScoreIndex++)
+        for (var place = 1; place <= 3; place++)
         {
-            var minScore = minScores[minScoreIndex];
+            var minScore = minScores[place - 1];
 
-            if (IsUserCanGetMvpPlace(user, minScore))
+            if (!occupiedPlaces.Contains(place) && score >= minScore) 
             {
-                nextPrizeWinningPlace++;
-                return minScoreIndex + 1;
-            }
-            if(minScoreIndex == minScores.Length - 1)
-            {
-                placeOffset++;
-                nextPrizeWinningPlace++; 
-                return minScoreIndex + 1 + placeOffset;
+                return place;
             }
         }
-        throw new InvalidOperationException("Unexpected LeaderboardMinScores");
+
+        return null;
     }
 
-    private bool IsUserCanGetMvpPlace(IUserWithScore userWithScore, 
-        int minScore)
-    {
-        return userWithScore.Score >= minScore;
+    private int FindFirstFreePlaceAfterPrizes(HashSet<int> occupiedPlaces) 
+    { 
+        var place = 4; 
+        while (occupiedPlaces.Contains(place)) 
+        {
+            place++;
+        }
+
+        return place;
     }
 }
